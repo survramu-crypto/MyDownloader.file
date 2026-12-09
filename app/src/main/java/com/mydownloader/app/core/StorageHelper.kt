@@ -26,7 +26,8 @@ data class PublishedMediaResult(
 
 object StorageHelper {
 
-    private const val ROOT_FOLDER = "MyDownloader"
+    const val ROOT_FOLDER = "QYVRO"
+    private const val LEGACY_FOLDER = "MyDownloader"
     private const val MUSIC_SUBFOLDER = "Music"
     private const val VIDEO_SUBFOLDER = "Video"
 
@@ -47,15 +48,10 @@ object StorageHelper {
             "mp4" -> "video/mp4"
             "webm" -> "video/webm"
             "mkv" -> "video/x-matroska"
-            "3gp" -> "video/3gpp"
             else -> if (mediaType == DownloadMediaType.AUDIO) "audio/*" else "video/*"
         }
     }
 
-    /**
-     * Publishes the finished merged file into Downloads/MyDownloader/Music or Downloads/MyDownloader/Video,
-     * scans it so Gallery and Music apps immediately detect it, and returns a playable FileProvider/Content URI.
-     */
     fun publishToDownloads(
         context: Context,
         sourceFile: File,
@@ -77,19 +73,18 @@ object StorageHelper {
 
             val resolver = context.contentResolver
             val insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Unable to create MediaStore entry in $relativePath")
+                ?: throw IllegalStateException("Unable to save file to $relativePath")
 
             resolver.openOutputStream(insertedUri)?.use { out ->
                 FileInputStream(sourceFile).use { input ->
                     input.copyTo(out, bufferSize = 64 * 1024)
                 }
-            } ?: throw IllegalStateException("Unable to open output stream for $insertedUri")
+            } ?: throw IllegalStateException("Unable to open output stream")
 
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             resolver.update(insertedUri, values, null, null)
 
-            // Resolve real path and trigger MediaScanner so Gallery/Music apps refresh immediately
             val publicFile = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
                 "$ROOT_FOLDER/$subFolder/$cleanName"
@@ -103,7 +98,6 @@ object StorageHelper {
                 )
             }
 
-            // Use FileProvider when the physical file is readable, falling back safely to MediaStore URI
             val openUri = if (publicFile.exists() && publicFile.canRead()) {
                 runCatching { getFileProviderUri(context, publicFile) }.getOrDefault(insertedUri)
             } else {
@@ -157,9 +151,6 @@ object StorageHelper {
         )
     }
 
-    /**
-     * Lists completed files from Downloads/MyDownloader/Music and Downloads/MyDownloader/Video.
-     */
     fun listCompletedDownloads(context: Context): List<SavedMediaItem> {
         val items = mutableListOf<SavedMediaItem>()
 
@@ -172,8 +163,8 @@ object StorageHelper {
                 MediaStore.Downloads.MIME_TYPE,
                 MediaStore.Downloads.RELATIVE_PATH
             )
-            val selection = "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
-            val selectionArgs = arrayOf("%$ROOT_FOLDER%")
+            val selection = "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? OR ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
+            val selectionArgs = arrayOf("%$ROOT_FOLDER%", "%$LEGACY_FOLDER%")
             val sortOrder = "${MediaStore.Downloads.DATE_ADDED} DESC"
 
             context.contentResolver.query(
@@ -196,7 +187,8 @@ object StorageHelper {
                     val size = cursor.getLong(sizeCol)
                     val dateAdded = cursor.getLong(dateCol) * 1000L
                     val relPath = cursor.getString(pathCol) ?: ""
-                    val isMusic = relPath.contains(MUSIC_SUBFOLDER, ignoreCase = true)
+                    val isMusic = relPath.contains(MUSIC_SUBFOLDER, ignoreCase = true) ||
+                        name.endsWith(".mp3", true) || name.endsWith(".m4a", true)
                     val type = if (isMusic) DownloadMediaType.AUDIO else DownloadMediaType.VIDEO
                     val mime = cursor.getString(mimeCol)?.takeIf { it.isNotBlank() }
                         ?: getMimeType(name, type)
@@ -221,7 +213,9 @@ object StorageHelper {
             val downloadsRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             val dirs = listOf(
                 File(downloadsRoot, "$ROOT_FOLDER/$MUSIC_SUBFOLDER") to DownloadMediaType.AUDIO,
-                File(downloadsRoot, "$ROOT_FOLDER/$VIDEO_SUBFOLDER") to DownloadMediaType.VIDEO
+                File(downloadsRoot, "$ROOT_FOLDER/$VIDEO_SUBFOLDER") to DownloadMediaType.VIDEO,
+                File(downloadsRoot, "$LEGACY_FOLDER/$MUSIC_SUBFOLDER") to DownloadMediaType.AUDIO,
+                File(downloadsRoot, "$LEGACY_FOLDER/$VIDEO_SUBFOLDER") to DownloadMediaType.VIDEO
             )
             dirs.forEach { (dir, type) ->
                 dir.listFiles()?.filter { it.isFile }?.forEach { file ->
@@ -246,6 +240,47 @@ object StorageHelper {
         return items
     }
 
+    fun deleteMedia(context: Context, item: SavedMediaItem): Boolean {
+        return runCatching {
+            if (item.filePath != null) {
+                File(item.filePath).delete()
+            } else {
+                context.contentResolver.delete(item.uri, null, null) > 0
+            }
+        }.getOrDefault(false)
+    }
+
+    fun renameMedia(context: Context, item: SavedMediaItem, newBaseName: String): Boolean {
+        val ext = item.displayName.substringAfterLast('.', "")
+        val cleanBase = sanitizeFileName(newBaseName.substringBeforeLast('.'))
+        val finalName = if (ext.isNotBlank()) "$cleanBase.$ext" else cleanBase
+        return runCatching {
+            if (item.filePath != null) {
+                val src = File(item.filePath)
+                val dest = File(src.parentFile, finalName)
+                src.renameTo(dest)
+            } else {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, finalName)
+                }
+                context.contentResolver.update(item.uri, values, null, null) > 0
+            }
+        }.getOrDefault(false)
+    }
+
+    fun clearAppCache(context: Context): Long {
+        var cleared = 0L
+        listOfNotNull(context.cacheDir, context.externalCacheDir).forEach { dir ->
+            dir.walkBottomUp().forEach { file ->
+                if (file.isFile) {
+                    val len = file.length()
+                    if (file.delete()) cleared += len
+                }
+            }
+        }
+        return cleared
+    }
+
     private fun resolveUniqueFile(dir: File, fileName: String): File {
         var candidate = File(dir, fileName)
         if (!candidate.exists()) return candidate
@@ -261,6 +296,6 @@ object StorageHelper {
     }
 
     private fun sanitizeFileName(raw: String): String {
-        return raw.replace(Regex("""[\\/:*?"<>|]"""), "_").trim().ifEmpty { "download_${System.currentTimeMillis()}" }
+        return raw.replace(Regex("""[\\/:*?"<>|]"""), "_").trim().ifEmpty { "qyvro_${System.currentTimeMillis()}" }
     }
 }

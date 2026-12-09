@@ -63,9 +63,7 @@ class DownloadForegroundService : Service() {
                 } else {
                     intent.getSerializableExtra(EXTRA_TASK_SPEC) as? DownloadTaskSpec
                 }
-                if (spec != null) {
-                    startDownloadTask(spec)
-                }
+                if (spec != null) startDownloadTask(spec)
             }
 
             ACTION_CANCEL -> {
@@ -76,14 +74,12 @@ class DownloadForegroundService : Service() {
         return START_NOT_STICKY
     }
 
-    // Android 15 (API 35) dataSync timeout compliance
     override fun onTimeout(startId: Int, fgsType: Int) {
         cancelCurrentDownload(currentTaskId)
         stopSelf(startId)
     }
 
     private fun startDownloadTask(spec: DownloadTaskSpec) {
-        // Cancel any previous running job before starting the new one
         currentTaskId?.let { YoutubeDL.getInstance().destroyProcessById(it) }
         activeJob?.cancel()
 
@@ -92,7 +88,7 @@ class DownloadForegroundService : Service() {
             taskId = spec.id,
             title = spec.title,
             percent = 0,
-            statusLine = "Preparing high-speed download...",
+            statusLine = "Starting download...",
             indeterminate = true
         )
 
@@ -114,7 +110,7 @@ class DownloadForegroundService : Service() {
             downloadedBytes = 0L,
             totalBytes = spec.estimatedTotalBytes,
             speedText = "Starting...",
-            statusLine = "Connecting with aria2c (16 connections)..."
+            statusLine = "Starting download..."
         )
 
         activeJob = serviceScope.launch {
@@ -147,7 +143,7 @@ class DownloadForegroundService : Service() {
                     )
 
                     val now = System.currentTimeMillis()
-                    if (now - lastNotifyTimeMs >= 450L || parsed.isMerging || parsed.percent >= 100) {
+                    if (now - lastNotifyTimeMs >= 350L || parsed.isMerging || parsed.percent >= 100) {
                         lastNotifyTimeMs = now
                         notificationManager.notify(
                             PROGRESS_NOTIFICATION_ID,
@@ -162,17 +158,14 @@ class DownloadForegroundService : Service() {
                     }
                 }
 
-                // Publish into Downloads/MyDownloader/Video or Music + trigger MediaScanner
                 val published = StorageHelper.publishToDownloads(
                     context = applicationContext,
                     sourceFile = finishedFile,
                     mediaType = spec.mediaType
                 )
 
-                // Clean up temporary working folder
                 workDir.deleteRecursively()
 
-                // Pop up heads-up Download Completed notification
                 showCompletionNotification(
                     displayName = published.displayName,
                     sizeBytes = published.sizeBytes,
@@ -220,10 +213,10 @@ class DownloadForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val progressChannel = NotificationChannel(
                 CHANNEL_PROGRESS_ID,
-                "Active Downloads",
+                "QYVRO Active Downloads",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Live progress bar, download speed, and cancel control"
+                description = "Live download progress and speed"
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
@@ -231,10 +224,10 @@ class DownloadForegroundService : Service() {
 
             val completeChannel = NotificationChannel(
                 CHANNEL_COMPLETE_ID,
-                "Download Completed",
+                "QYVRO Completed Downloads",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Heads-up alerts when video or music downloads finish"
+                description = "Alerts when downloads finish"
                 enableVibration(true)
                 enableLights(true)
             }
@@ -274,6 +267,7 @@ class DownloadForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_PROGRESS_ID)
             .setSmallIcon(R.drawable.ic_download)
+            .setColor(0xFF00E676.toInt())
             .setContentTitle(title)
             .setContentText(statusLine)
             .setStyle(NotificationCompat.BigTextStyle().bigText(statusLine))
@@ -310,7 +304,8 @@ class DownloadForegroundService : Service() {
 
         val notification = NotificationCompat.Builder(this, CHANNEL_COMPLETE_ID)
             .setSmallIcon(R.drawable.ic_check_circle)
-            .setContentTitle("Download Successful")
+            .setColor(0xFF00E676.toInt())
+            .setContentTitle("QYVRO • Download Complete")
             .setContentText(contentLine)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentLine))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -348,12 +343,12 @@ class DownloadForegroundService : Service() {
 
     companion object {
         private const val TAG = "DownloadFgService"
-        private const val CHANNEL_PROGRESS_ID = "download_progress_channel"
-        private const val CHANNEL_COMPLETE_ID = "download_complete_channel"
+        private const val CHANNEL_PROGRESS_ID = "qyvro_download_progress"
+        private const val CHANNEL_COMPLETE_ID = "qyvro_download_complete"
         private const val PROGRESS_NOTIFICATION_ID = 1001
 
-        private const val ACTION_START = "com.mydownloader.app.action.START_DOWNLOAD"
-        private const val ACTION_CANCEL = "com.mydownloader.app.action.CANCEL_DOWNLOAD"
+        private const val ACTION_START = "com.qyvro.app.action.START_DOWNLOAD"
+        private const val ACTION_CANCEL = "com.qyvro.app.action.CANCEL_DOWNLOAD"
         private const val EXTRA_TASK_SPEC = "extra_task_spec"
         private const val EXTRA_TASK_ID = "extra_task_id"
 

@@ -2,6 +2,7 @@ package com.mydownloader.app.model
 
 import android.net.Uri
 import java.io.Serializable
+import java.util.Locale
 
 enum class DownloadMediaType : Serializable {
     AUDIO,
@@ -9,16 +10,11 @@ enum class DownloadMediaType : Serializable {
 }
 
 enum class AudioContainer(val ext: String, val label: String) : Serializable {
-    MP3("mp3", "MP3"),
-    M4A("m4a", "M4A"),
-    AAC("aac", "AAC")
+    MP3("mp3", "MP3")
 }
 
 enum class VideoContainer(val ext: String, val label: String, val isBest: Boolean = false) : Serializable {
-    MP4("mp4", "MP4", isBest = true),
-    WEBM("webm", "WEBM"),
-    MKV("mkv", "MKV"),
-    THREE_GP("3gp", "3GP")
+    MP4("mp4", "MP4", isBest = true)
 }
 
 data class AudioQualityOption(
@@ -44,6 +40,31 @@ data class FetchedMediaInfo(
     val durationSeconds: Int,
     val audioOptions: List<AudioQualityOption>,
     val videoOptions: List<VideoQualityOption>
+)
+
+data class FeedVideoItem(
+    val id: String,
+    val url: String,
+    val title: String,
+    val channelName: String,
+    val thumbnailUrl: String,
+    val durationSeconds: Int,
+    val viewCount: Long,
+    val uploadHint: String = ""
+)
+
+data class VideoPlaybackDetails(
+    val videoId: String,
+    val sourceUrl: String,
+    val streamUrl: String,
+    val title: String,
+    val channelName: String,
+    val subscriberCount: Long,
+    val viewCount: Long,
+    val likeCount: Long,
+    val durationSeconds: Int,
+    val thumbnailUrl: String,
+    val description: String
 )
 
 data class DownloadTaskSpec(
@@ -81,14 +102,14 @@ data class SavedMediaItem(
 )
 
 fun formatFileSize(bytes: Long): String {
-    if (bytes <= 0L) return "Est. N/A"
+    if (bytes <= 0L) return "--"
     val kb = bytes / 1024.0
     val mb = kb / 1024.0
     val gb = mb / 1024.0
     return when {
-        gb >= 1.0 -> String.format("%.2f GB", gb)
-        mb >= 1.0 -> String.format("%.1f MB", mb)
-        else -> String.format("%.0f KB", kb.coerceAtLeast(1.0))
+        gb >= 1.0 -> String.format(Locale.US, "%.2f GB", gb)
+        mb >= 1.0 -> String.format(Locale.US, "%.1f MB", mb)
+        else -> String.format(Locale.US, "%.0f KB", kb.coerceAtLeast(1.0))
     }
 }
 
@@ -98,8 +119,18 @@ fun formatDuration(seconds: Int): String {
     val mins = (seconds % 3600) / 60
     val secs = seconds % 60
     return if (hrs > 0) {
-        String.format("%d:%02d:%02d", hrs, mins, secs)
+        String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
     } else {
-        String.format("%02d:%02d", mins, secs)
+        String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
+}
+
+fun formatCount(count: Long): String {
+    if (count <= 0L) return ""
+    return when {
+        count >= 1_000_000_000L -> String.format(Locale.US, "%.1fB", count / 1_000_000_000.0)
+        count >= 1_000_000L -> String.format(Locale.US, "%.1fM", count / 1_000_000.0)
+        count >= 1_000L -> String.format(Locale.US, "%.1fK", count / 1_000.0)
+        else -> count.toString()
     }
 }

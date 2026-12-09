@@ -3,14 +3,51 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Obsidian Dark Background -->
     <path
-        android:fillColor="#E53935"
+        android:fillColor="#0B1014"
         android:pathData="M0,0h108v108h-108z" />
+
+    <!-- Subtle Emerald Radial Halo -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,26L54,64M54,64L38,48M54,64L70,48M32,76L76,76"
-        android:strokeWidth="7"
-        android:strokeColor="#FFFFFF"
+        android:fillColor="#112822"
+        android:pathData="M54,10 A44,44 0 1,0 54,98 A44,44 0 1,0 54,10 Z" />
+
+    <!-- Outer Neon Hexagon Ring (Q body) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E676"
+        android:strokeWidth="6.5"
+        android:strokeLineJoin="round"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M54,17 L81,32 L81,64 L54,79 L27,64 L27,32 Z" />
+
+    <!-- Inner Teal Accent Hexagon -->
+    <path
+        android:fillColor="#122B27"
+        android:strokeColor="#00BFA5"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M54,25 L73,36 L73,60 L54,71 L35,60 L35,36 Z" />
+
+    <!-- Q Tail Accent (Bottom Right) -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M65,58 L84,72 L77,77 L61,64 Z" />
+
+    <!-- Center Neon Play Triangle -->
+    <path
+        android:fillColor="#69F0AE"
+        android:pathData="M47,36 L65,47 L47,58 Z" />
+
+    <!-- Fast Download Arrow Shaft + Head -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M48,60 L60,60 L60,76 L69,76 L54,93 L39,76 L48,76 Z" />
+
+    <!-- Lightning Bolt inside Download Arrow -->
+    <path
+        android:fillColor="#0B1014"
+        android:pathData="M56,64 L49,75 L54,75 L52,85 L59,73 L54,73 Z" />
 </vector>

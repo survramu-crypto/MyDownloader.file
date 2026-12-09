@@ -9,11 +9,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.mydownloader.app"
+        applicationId = "com.qyvro.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -46,7 +46,6 @@ android {
         compose = true
     }
 
-    // Required so youtubedl-android extracts libpython.so, libffmpeg.so, and libaria2c.so
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -75,7 +74,6 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Maintained youtubedl-android (library + ffmpeg + aria2c)
     val ytdlVersion = "0.17.2"
     implementation("io.github.junkfood02.youtubedl-android:library:$ytdlVersion")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:$ytdlVersion")
